@@ -142,3 +142,13 @@ nav button{font-size:2.55dvh;padding:1.35dvh}nav small{font-size:2dvh}
 .translation{font:700 1.65cqw/1.2 Arial,sans-serif;padding:.24em 0;color:#172875}
 .flip:not(.open) .translation{visibility:hidden}
 @media(max-aspect-ratio:5/4){.translation{font-size:min(5.1cqw,2.85dvh)}}
+
+/* Keep the six-line pyramid clear of navigation on short tablet viewports. */
+@media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 5/4){
+ #screen[data-c="3"]{padding-block:2.5dvh}
+ #screen[data-c="3"] .stage{flex-direction:row;gap:1.6cqw;padding-block:1.5dvh}
+ #screen[data-c="3"] .scene{width:29cqw;height:21cqw;flex:none}
+ #screen[data-c="3"] .pyramid-row{font-size:min(3.55cqw,3.8dvh);line-height:1.44;gap:.65cqw}
+ #screen[data-c="3"] .rowSound{width:5cqw;font-size:2.7cqw}
+ #screen[data-c="3"] footer{flex:none}
+}
