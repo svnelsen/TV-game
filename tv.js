@@ -128,7 +128,7 @@ function watch(i){
  const ready=()=>{card.disabled=false;card.classList.add('ready');hint.textContent='Открой картинку'};
  function blend(){
   card.setAttribute('aria-label','Открыть картинку');card.disabled=true;card.className='flip';letters.classList.remove('join');hint.textContent='Послушай звуки и прочитай слово';
-  run(400,...sounds.slice(0,magic?-1:undefined),()=>{letters.classList.add('join');hint.textContent='Прочитай сам'},1400,()=>{hint.textContent='Послушай слово'},full,450,()=>{hint.textContent='Послушай ещё раз'},full,ready)
+  run(400,...sounds.slice(0,magic?-1:undefined),()=>{letters.classList.add('join');hint.textContent='Прочитай сам'},1200,()=>{hint.textContent='Послушай слово'},full,450,()=>{hint.textContent='Послушай ещё раз'},full,ready)
  }
  function manual(s){
   if(card.classList.contains('open'))return;
@@ -153,7 +153,7 @@ function build(i){
  const order=terms.map((_,k)=>k);
  for(let j=order.length-1;j>0;j--){let p=Math.floor(Math.random()*(j+1));[order[j],order[p]]=[order[p],order[j]]}
  if(order.every((x,j)=>x===j))order.reverse();
- layout('Слушай и собирай предложение',scene(i)+'<div class="bank">'+order.map((k,j)=>{
+ layout('Нажми на слово, которое слышишь.',scene(i)+'<div class="bank">'+order.map((k,j)=>{
   const [edge,shade]=colors[j%5];return '<div class="tile" style="--edge:'+edge+';--shade:'+shade+'">'+btn('tile'+k,terms[k],'pick')+btn('hear'+k,icon('sound'),'sound')+'</div>'
  }).join('')+'</div>','<div class="slots">'+terms.map((_,j)=>btn('slot'+j,'','slot')).join('')+'</div><footer>'+btn('sentence',icon('sound')+' Фраза')+btn('current',icon('sound')+' Слово')+'</footer>');
  const slots=[...document.querySelectorAll('.slot')];slots.forEach(s=>s.disabled=true);
