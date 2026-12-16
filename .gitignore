@@ -9,3 +9,6 @@
 !/monkey.js
 !/assets/
 !/audio/
+
+!/blend-audio.js
+!/meridian-blending.js

@@ -15,7 +15,7 @@ function later(ms,fn){
  if(!paused)t.resume();
 }
 function cancel(){
- epoch++;stopAudio();
+ epoch++;MeridianBlend.cancel();stopAudio();
  screenTV.querySelector('.reading-arrow')?.remove();clearTimeout(waiting?.id);waiting=null;queue=[];pos=0;
  screenTV.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));
 }
@@ -30,13 +30,13 @@ function pause(){
  if(paused){
   cleanup?.();repeat.disabled=true;
   if(waiting){clearTimeout(waiting.id);waiting.ms=Math.max(0,waiting.ms-performance.now()+waiting.start)}
-  audioDemo.pause();screenTV.getAnimations({subtree:true}).forEach(a=>a.pause());
+  if(MeridianBlend.engine.job)MeridianBlend.engine.pause();audioDemo.pause();screenTV.getAnimations({subtree:true}).forEach(a=>a.pause());
   const cover=document.createElement('div');cover.className='pauseCurtain';cover.innerHTML=btn('resume','Продолжить '+icon('play'),'go');screenTV.append(cover);$('#resume').onclick=pause;
   [...screenTV.children].forEach(n=>{if(n!==cover)n.inert=true})
  }else{
   repeat.disabled=!!$('#current')?.disabled;$('.pauseCurtain')?.remove();[...screenTV.children].forEach(n=>n.inert=false);
   screenTV.getAnimations({subtree:true}).forEach(a=>a.play());
-  if(waiting)waiting.resume();else if(cancelClip)audioDemo.play().catch(()=>cancelClip?.(false));else pump(epoch)
+  if(MeridianBlend.engine.job)MeridianBlend.engine.resume();else if(waiting)waiting.resume();else if(cancelClip)audioDemo.play().catch(()=>cancelClip?.(false));else pump(epoch)
  }
 }
 power.onclick=pause;repeat.onclick=()=>{if(!paused)repeatAction?.()};
@@ -104,46 +104,48 @@ function watch(i){
  layout('Послушай звуки и прочитай слово', '<div class="letters">'+parts.map((p,j)=>btn('g'+j,p,p==='ai'||p==='ay'?p:magic&&/[ae]/.test(p)?'magic'+(p==='e'?' silent':''):'')).join('')+'</div>'+btn('flip','<span>?</span><span class="back">'+'<img src="'+imageURL(lesson.art[word])+'" alt=""><b class="translation">'+lesson.translations[word]+'</b></span>','flip'),'<footer>'+btn('prev',icon('back')+' Назад')+btn('blend',icon('loop')+' По звукам')+btn('whole',icon('sound')+' Слово')+'</footer>');
  const card=$('#flip'),letters=$('.letters'),keys=[...letters.children],hint=$('.hint');
  card.setAttribute('aria-label','Открыть картинку');card.disabled=true;
- const target=wordKey(word),full=mark(target,letters);
- // Both passes follow the media clock.
- function sweep(){
-  letters.querySelector('.reading-arrow')?.remove();
-  const arrow=document.createElement('span');
-  arrow.className='reading-arrow';arrow.setAttribute('aria-hidden','true');
-  letters.append(arrow);
-
-  function frame(){
-   if(!arrow.isConnected)return;
-   const progress=audioDemo.currentTime/(audioDemo.duration||lesson.audio[target].duration);
-   const first=keys[0],last=keys.at(-1),start=first.offsetLeft;
+ const sounds=parts.map((p,j)=>MeridianBlend.cue('phonemes-'+(/^(ai|ay|a|e)$/.test(p)?'a-long':p==='c'?'k':p),
+   magic&&/[ae]/.test(p)?[keys[1],keys.at(-1)]:[keys[j]]));
+ const sequence=magic?sounds.slice(0,-1):sounds;
+ let arrow;
+ const full={
+  key:wordKey(word),whole:true,
+  startCue(){
+   letters.classList.add('join','speaking');
+   arrow=document.createElement('span');
+   arrow.className='reading-arrow';arrow.setAttribute('aria-hidden','true');
+   letters.append(arrow);
+   if(card.classList.contains('open'))return;
+   card.className='flip open';card.ariaLabel=lesson.translations[word];
+   hint.textContent='Посмотри на картинку и перевод';
+   $('#blend').textContent='Дальше →';$('#blend').onclick=()=>show(i+1);$('#blend').classList.add('next');
+   $('#whole').disabled=false;repeat.disabled=false;
+  },
+  progress(fraction){
+   const start=keys[0].offsetLeft,last=keys.at(-1);
    arrow.style.left=start+'px';
-   arrow.style.width=Math.max(2,(last.offsetLeft+last.offsetWidth-start)*Math.min(1,progress))+'px';
-   if(progress<1)requestAnimationFrame(frame)
-  }
-  frame()
- }
- full.onStart=sweep;
- full.onFinish=()=>letters.querySelector('.reading-arrow')?.remove();
- const sounds=parts.map((p,j)=>mark('phonemes-'+(/^(ai|ay|a|e)$/.test(p)?'a-long':p==='c'?'k':p),keys[j],...(magic&&/[ae]/.test(p)?[keys[p==='a'?keys.length-1:1]]:[])));
- const ready=()=>{card.disabled=false;card.classList.add('ready');hint.textContent='Открой картинку'};
- function blend(){
-  card.setAttribute('aria-label','Открыть картинку');card.disabled=true;card.className='flip';letters.classList.remove('join');hint.textContent='Послушай звуки и прочитай слово';
-  run(400,...sounds.slice(0,magic?-1:undefined),()=>{letters.classList.add('join');hint.textContent='Прочитай сам'},1200,()=>{hint.textContent='Послушай слово'},full,450,()=>{hint.textContent='Послушай ещё раз'},full,ready)
- }
- function manual(s){
-  if(card.classList.contains('open'))return;
-  const left=queue.slice(pos);const wasReady=!card.disabled;
-  if(!wasReady&&cancelClip&&!queue[pos-1]?.manual)left.unshift(queue[pos-1]);
-  run({...s,manual:true},...(wasReady?[]:[300,...left]))
- }
- keys.forEach((k,j)=>k.onclick=()=>manual(sounds[j]));
- $('#prev').onclick=()=>i?show(i-1):rule();$('#blend').onclick=blend;
- letters.onclick=e=>{if(e.target===letters)manual(full)};repeatAction=()=>manual(full);$('#whole').onclick=repeatAction;
- card.onclick=()=>{
-  if(card.disabled)return;card.disabled=true;card.className='flip open';card.setAttribute('aria-label',lesson.translations[word]);hint.textContent='Посмотри на картинку и перевод';
-  run(fx('pop'),2200,()=>show(i+1))
+   arrow.style.width=Math.max(2,(last.offsetLeft+last.offsetWidth-start)*fraction)+'px';
+  },
+  finish(){letters.classList.remove('speaking');arrow?.remove()}
  };
- blend()
+ async function playSteps(steps){
+  cancel();const token=epoch;$('#error').hidden=true;
+  const first=!card.classList.contains('open');
+  const ok=await MeridianBlend.play(steps);
+  if(token!==epoch)return;
+  if(!ok){$('#error').hidden=false;return}
+  if(first&&steps.includes(full))run(fx('pop'));
+ }
+ function blend(){
+  hint.textContent='Послушай звуки и прочитай слово';
+  playSteps([...sequence,full]);
+ }
+ keys.forEach((key,j)=>key.onclick=()=>{if(card.classList.contains('open'))playSteps([sounds[j]])});
+ $('#prev').onclick=()=>i?show(i-1):rule();$('#blend').onclick=blend;
+ repeatAction=()=>card.classList.contains('open')?playSteps([full]):blend();
+ $('#whole').onclick=repeatAction;
+ letters.onclick=e=>{if(e.target===letters)repeatAction()};
+  blend()
 }
 const colors=[['#b28bfb','#e9d7ff'],['#67bcea','#d2f3ff'],['#f5ab42','#fff2bc'],['#f48aa8','#ffdfeb'],['#62c878','#d8ffd9']];
 const scene=n=>'<img alt="" class="scene" src="'+imageURL(lesson.scenes[n])+'">';
